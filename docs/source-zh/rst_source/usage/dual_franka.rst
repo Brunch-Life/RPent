@@ -12,9 +12,9 @@ RLinf/OpenPI 分支。不需要单独的 RLinf checkout、虚拟环境或安装�
 
 .. code-block:: bash
 
-	pip install -e ".[franka]"
+	uv sync --extra franka
 
-该命令将自定义 RLinf Franka 分支和 ``rlinf-openpi`` 安装到当前环境。
+该命令将自定义 RLinf Franka 分支和 ``rlinf-openpi`` 安装到 ``.venv``。
 
 标定（Calibration）
 ----------------------
@@ -55,7 +55,7 @@ RPent 会将该机器人配置转换成内部双节点 RLinf cluster 和环境�
 
 	export RLINF_NODE_RANK=0
 	ray stop --force
-	ray start --head --port=6379 --node-ip-address=HEAD_IP
+	ray start --head --port=6379 --node-ip-address=192.168.121.167
 
 节点 ``1``：
 
@@ -63,7 +63,7 @@ RPent 会将该机器人配置转换成内部双节点 RLinf cluster 和环境�
 
 	export RLINF_NODE_RANK=1
 	ray stop --force
-	ray start --address=HEAD_IP:6379 --node-ip-address=WORKER_IP
+	ray start --address=192.168.121.167:6379 --node-ip-address=192.168.121.168
 
 运行冒烟测试
 ------------
@@ -72,7 +72,7 @@ RPent 会将该机器人配置转换成内部双节点 RLinf cluster 和环境�
 
 .. code-block:: bash
 
-	rpent --robot dual_franka --task-id 0 \
+	uv run --extra franka rpent --robot dual_franka --task-id 0 \
 	  --planner claude_code --model claude-opus-4-8 \
 	  --robot-config robots/dual_franka/config/example.yaml \
 	  --calibration-path ~/.ros/easy_handeye/hand_eye_calibration.json
@@ -90,10 +90,10 @@ RPent提供了一个使用 VLA 抓取物品的 DEMO。task-id ``1`` 会暴露 ``
 
 .. code-block:: bash
 
-	export PI05_CHECKPOINT_PATH=/path/to/checkpoints/global_step_N
-	export DUAL_FRANKA_REPO_ID=org/dual-franka-tcp-rot6d
+	export PI05_CHECKPOINT_PATH="$PWD/checkpoints/deploy_0622_clean_desk_532"
+	export DUAL_FRANKA_REPO_ID=id_0
 
-	rpent --robot dual_franka --task-id 1 \
+	uv run --extra franka rpent --robot dual_franka --task-id 1 \
 	  --cuda-device 0 \
 	  --planner claude_code --model claude-opus-4-8 \
 	  --robot-config robots/dual_franka/config/example.yaml \
@@ -114,7 +114,7 @@ checkpoint 必须包含：
 
 .. code-block:: bash
 
-	python -m robots.dual_franka.vla_server \
+	uv run --extra franka python -m robots.dual_franka.vla_server \
 	  --model-path /path/to/checkpoints/global_step_N \
 	  --repo-id org/dual-franka-tcp-rot6d \
 	  --cuda-device 0 --transport http --host 0.0.0.0 --port 6000
@@ -129,7 +129,7 @@ checkpoint 必须包含：
 
 .. code-block:: bash
 
-	rpent --robot dual_franka --task-id 0 \
+	uv run --extra franka rpent --robot dual_franka --task-id 0 \
 	  --env-endpoint http://ROBOT_HOST:PORT \
 	  --planner claude_code --model claude-opus-4-8 \
 	  --robot-config robots/dual_franka/config/example.yaml \

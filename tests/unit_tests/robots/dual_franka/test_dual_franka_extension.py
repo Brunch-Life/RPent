@@ -29,12 +29,15 @@ from robots.dual_franka.robot_spec import (
     _add_cli_args,
     _env_server_command,
     _parse_config,
+    _spawn_env_server,
     _vla_server_command,
 )
 from robots.dual_franka.runtime_config import load_runtime_config
+from robots.dual_franka.tasks import get_dual_franka_task
 from rpent.robots.base import enumerate_robots
 from rpent.robots.base import get_robot_spec as resolve_robot_spec
 from rpent.robots.components.pi05_vla_client import Pi05VLAClient
+from rpent.utils.daemon import ProcessDaemon
 
 
 def test_dual_franka_extension_is_discoverable_and_renders_task_prompt(tmp_path: Path):
@@ -60,6 +63,28 @@ def test_direct_dual_franka_spec_matches_registry_resolution():
     assert get_robot_spec().name == resolve_robot_spec("dual_franka").name
 
 
+def test_left_arm_move_right_task_uses_explicit_world_frame_delta(tmp_path: Path):
+    task = get_dual_franka_task(2)
+    run_config = _parse_config(Namespace(task_id=2, output_dir=tmp_path))
+    command = _env_server_command(
+        Namespace(task_id=2, robot_config=None),
+        host="127.0.0.1",
+        port=5556,
+    )
+
+    assert task.name == "left_arm_move_right_5cm"
+    assert "negative Y axis" in task.instruction
+    assert any(
+        "delta_xyz=[0.0, -0.05, 0.0]" in constraint
+        for constraint in task.constraints
+    )
+    assert run_config.task_desc == {
+        "task_id": 2,
+        "task_name": "left_arm_move_right_5cm",
+    }
+    assert command[command.index("--task-description") + 1] == task.instruction
+
+
 def test_dual_franka_cli_uses_current_interpreter_without_override_option():
     parser = argparse.ArgumentParser()
     _add_cli_args(parser, use_dashboard=False)
@@ -72,7 +97,13 @@ def test_dual_franka_cli_uses_current_interpreter_without_override_option():
         host="127.0.0.1",
         port=5556,
     )
-    assert command[0] == sys.executable
+    assert command[:3] == [
+        sys.executable,
+        "-m",
+        "robots.dual_franka.env_server",
+    ]
+    assert "--config-name" not in command
+    assert "--override" not in command
     assert "--task-description" in command
 
 
@@ -92,6 +123,23 @@ def test_dual_franka_uses_rpent_owned_robot_config():
     assert runtime.controller["move_max_step_m"] == 0.02
 
 
+def test_dual_franka_env_server_reuses_preprovisioned_ray_environments(
+    monkeypatch, tmp_path: Path
+):
+    monkeypatch.setattr(
+        "robots.dual_franka.robot_spec.pick_free_port", lambda: 5556
+    )
+    monkeypatch.setattr(ProcessDaemon, "start", lambda self: None)
+
+    daemon, _rpc = _spawn_env_server(
+        Namespace(env_endpoint=None, task_id=1, robot_config=None),
+        tmp_path,
+    )
+
+    assert daemon is not None
+    assert daemon.subprocess_env["RAY_ENABLE_UV_RUN_RUNTIME_ENV"] == "0"
+
+
 def test_dual_franka_vla_server_command_uses_checkpoint_and_repo_id():
     args = Namespace(
         vla_model_path="/models/global_step_5000",
@@ -101,7 +149,11 @@ def test_dual_franka_vla_server_command_uses_checkpoint_and_repo_id():
 
     command = _vla_server_command(args, host="127.0.0.1", port=6000)
 
-    assert command[0] == sys.executable
+    assert command[:3] == [
+        sys.executable,
+        "-m",
+        "robots.dual_franka.vla_server",
+    ]
     assert command[command.index("--model-path") + 1] == args.vla_model_path
     assert command[command.index("--repo-id") + 1] == args.vla_repo_id
     assert command[command.index("--cuda-device") + 1] == "2"

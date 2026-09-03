@@ -54,6 +54,27 @@ DUAL_FRANKA_TASKS = {
             "Do not infer success from gripper position alone.",
         ),
     ),
+    2: FrankaTask(
+        name="left_arm_move_right_5cm",
+        instruction=(
+            "Inspect the current state, then move only the left arm TCP exactly "
+            "0.05 m along the negative Y axis of the fixed world (right_base) "
+            "frame, physically toward the right arm. Keep its X and Z position, "
+            "orientation, and gripper unchanged, and do not command the right arm."
+        ),
+        success_criteria=(
+            "The left TCP final Y position is 0.05 m lower than its initial Y "
+            "position within the motion tolerance, while both arms otherwise "
+            "remain unchanged and the camera views show a safe motion."
+        ),
+        constraints=(
+            "Inspect view_env_state before the motion and again after it.",
+            "Make exactly one move_delta call with arm='left' and "
+            "delta_xyz=[0.0, -0.05, 0.0].",
+            "Do not move or rotate the right arm, operate either gripper, or use VLA.",
+            "Stop without moving if the initial state or camera views appear unsafe.",
+        ),
+    ),
 }
 
 
